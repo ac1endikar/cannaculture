@@ -1,31 +1,31 @@
 /**
- * CannaCulture Service Worker (v229)
+ * CannaCulture Service Worker (v246)
  * Progressive Web App con soporte offline multinivel, estrategia LRU para imágenes
  * y bypass defensivo para Firebase & Firestore.
  */
 
-const CACHE_NAME = 'cannaculture-v245-force-flush';
-const CACHE_CORE = 'cannaculture-core-v245-force-flush';
-const CACHE_IMAGES = 'cannaculture-images-v245-force-flush';
-const CACHE_PAGES = 'cannaculture-pages-v245-force-flush';
+const CACHE_NAME = 'cannaculture-v246-force-flush';
+const CACHE_CORE = 'cannaculture-core-v246-force-flush';
+const CACHE_IMAGES = 'cannaculture-images-v246-force-flush';
+const CACHE_PAGES = 'cannaculture-pages-v246-force-flush';
 const MAX_CACHED_IMAGES = 120;
 
 const CORE_ASSETS = [
   '/',
-  '/index.html?v=245',
+  '/index.html?v=246',
   '/index.html',
   '/offline.html',
-  '/css/age-gate.css?v=245',
-  '/js/age-gate.js?v=245',
-  '/css/styles.css?v=245',
-  '/js/bundle.js?v=245',
+  '/css/age-gate.css?v=246',
+  '/js/age-gate.js?v=246',
+  '/css/styles.css?v=246',
+  '/js/bundle.js?v=246',
   '/guia-cultivo.html',
-  '/css/guia-cultivo.css?v=245',
-  '/js/guia-cultivo.js?v=245',
+  '/css/guia-cultivo.css?v=246',
+  '/js/guia-cultivo.js?v=246',
   '/admin-dispensario.html',
-  '/css/admin-dispensario.css?v=245',
-  '/js/admin-dispensario.js?v=245',
-  '/js/strains-data.js?v=245',
+  '/css/admin-dispensario.css?v=246',
+  '/js/admin-dispensario.js?v=246',
+  '/js/strains-data.js?v=246',
   '/manifest.webmanifest',
   '/assets/icons/icon-192x192.png',
   '/assets/icons/icon-512x512.png',
@@ -76,7 +76,7 @@ self.addEventListener('activate', event => {
       return Promise.all(
         keys.map(key => {
           if (!currentCaches.includes(key)) {
-            console.log('[SW v245-force-flush] Purgando agresivamente caché previa:', key);
+            console.log('[SW v246-force-flush] Purgando agresivamente caché previa:', key);
             return caches.delete(key);
           }
         })

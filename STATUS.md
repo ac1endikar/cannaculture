@@ -1,3 +1,14 @@
+## Versión v246 - Saneamiento Git, Reconstrucción HTML, Seguridad Proxy/Firestore e Higiene del Repo
+- **Fecha:** 2026-12-29
+- **P1 — Integridad Git:** Aislado el packfile truncado `pack-46983381...` fuera del repo (`d:\cannaculture-pack-backup\`); verificados `git fsck --full` y `git maintenance run --task=geometric-repack` limpios (código `0`).
+- **P2 — Reconstrucción `index.html` (L831–L1028):** Reparadas las 62 líneas corruptas con bytes nulos en los modales de Bitácora (`add-log-modal`), Acceso (`auth-login-form`) y Registro (`auth-register-form` / `reg-favorite-bank`). Verificado UTF-8 íntegro, 0 bytes nulos, etiquetas HTML balanceadas y todos los IDs de `bitacora.js`, `community.js` y `app.js`.
+- **P3 — Seguridad Sommelier IA (`js/ai-sommelier.js` y `worker/maria-proxy.js`):** Eliminada la clave Gemini revocada en Base64 (`_decodeKey` / `DEFAULT_GEMINI_KEY`) y la referencia residual `AQ.Ab`. Enrutadas las llamadas de `AISommelierAgent` a `/api/maria` con la cascada validada (`gemini-3.5-flash-lite`, `gemini-3.8-flash`, `gemini-flash-latest`). Ampliado `MAX_BODY_BYTES` en `worker/maria-proxy.js` a `2 MB` con validación de estructura `payload.contents` y tipos MIME (`image/jpeg`, `image/png`, `image/webp`).
+- **P4 — Reglas Cloud Firestore (`firestore.rules`):** Versionadas las reglas de mínimo privilegio verificadas contra `js/admin-dispensario.js` (`csc_dispensarios/{clubId}`) y `js/community.js` (`users/{userId}/favorites/{strainId}` y `reviews/{reviewId}`), con denegación por defecto para colecciones no declaradas.
+- **P5 — Higiene del Repositorio:** Eliminados `img/official/mGBA-0.10.5-win32.7z`, `thseeds_*.html` y `audit_failures.json`, y endurecido `.gitignore` contra binarios pesados y dumps temporales.
+- **Compilación y Cache-Busting:** Recompilados `bundle.js`, `bundle-v151.js` y `strains-data.js`; cache-busting actualizado a `?v=246` / `cannaculture-v246-force-flush`.
+- **Pendiente (manual):** Desplegar Worker (`npx wrangler deploy`) y reglas Firestore (`firebase deploy --only firestore:rules`).
+
+
 ## Versión v245 - Purga Agresiva de Caché PWA y Forzado de Fotos Reales en Disco
 - **Fecha:** 2026-11-02
 - **Purga Total de Caché Service Worker:** Registro de `CACHE_NAME = 'cannaculture-v245-force-flush'` con limpieza agresiva e incondicional en el evento `activate` para invalidar cachés previas.

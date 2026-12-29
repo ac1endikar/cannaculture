@@ -21,7 +21,48 @@ const ALLOWED_ORIGINS = [
 
 // Solo familias Gemini (evita usar el proxy para otros modelos/endpoints)
 const MODEL_PATTERN = /^gemini-[a-z0-9.\-]+$/i;
-const MAX_BODY_BYTES = 64 * 1024;
+const MAX_BODY_BYTES = 2 * 1024 * 1024; // 2 MB para soportar fotografías botánicas en base64
+const MAX_CONTENTS_ITEMS = 32;
+const ALLOWED_IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+function validatePayload(payload) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    return 'El campo payload debe ser un objeto JSON válido';
+  }
+  if (!Array.isArray(payload.contents) || payload.contents.length === 0) {
+    return 'El payload debe incluir un array contents no vacío';
+  }
+  if (payload.contents.length > MAX_CONTENTS_ITEMS) {
+    return 'Demasiados turnos en payload.contents';
+  }
+  for (const item of payload.contents) {
+    if (!item || typeof item !== 'object' || !Array.isArray(item.parts) || item.parts.length === 0) {
+      return 'Cada elemento de contents debe incluir parts no vacío';
+    }
+    for (const part of item.parts) {
+      if (!part || typeof part !== 'object') {
+        return 'Cada part en contents debe ser un objeto válido';
+      }
+      if (part.text !== undefined && typeof part.text !== 'string') {
+        return 'El campo part.text debe ser una cadena de texto';
+      }
+      const inline = part.inline_data || part.inlineData;
+      if (inline !== undefined) {
+        if (!inline || typeof inline !== 'object') {
+          return 'Bloque inline_data inválido';
+        }
+        const mime = (inline.mime_type || inline.mimeType || '').toLowerCase();
+        if (!ALLOWED_IMAGE_MIMES.has(mime)) {
+          return `Tipo MIME no permitido: ${mime || 'vacío'} (permitidos: image/jpeg, image/png, image/webp)`;
+        }
+        if (typeof inline.data !== 'string' || inline.data.length === 0) {
+          return 'Imagen inline_data sin datos base64 válidos';
+        }
+      }
+    }
+  }
+  return null;
+}
 
 function corsHeaders(origin) {
   const allowed = ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
@@ -58,9 +99,15 @@ export default {
       return json({ error: 'Proxy sin GEMINI_API_KEY configurada' }, 500, origin);
     }
 
+    const contentLength = Number(request.headers.get('Content-Length') || 0);
+    if (contentLength > MAX_BODY_BYTES) {
+      return json({ error: 'Payload demasiado grande (máx. 2 MB)' }, 413, origin);
+    }
+
     const raw = await request.text();
-    if (raw.length > MAX_BODY_BYTES) {
-      return json({ error: 'Payload demasiado grande' }, 413, origin);
+    const rawBytes = new TextEncoder().encode(raw).byteLength;
+    if (rawBytes > MAX_BODY_BYTES) {
+      return json({ error: 'Payload demasiado grande (máx. 2 MB)' }, 413, origin);
     }
 
     let data;
@@ -73,6 +120,11 @@ export default {
     const { model, payload } = data || {};
     if (typeof model !== 'string' || !MODEL_PATTERN.test(model) || !payload || typeof payload !== 'object') {
       return json({ error: 'Solicitud inválida: se requiere model y payload' }, 400, origin);
+    }
+
+    const payloadError = validatePayload(payload);
+    if (payloadError) {
+      return json({ error: payloadError }, 400, origin);
     }
 
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;

@@ -1,19 +1,32 @@
+# Python & cache
 *.pyc
 __pycache__/
 .vscode/
 *.tmp
+
+# Secrets & local env
 .env
 .env.*
 .env.txt
 scratch/
-
 .wrangler/
 
+# Git backup / recovery artifacts
+.git-oldpack/
 .git-corrupted/
 .git-bad/
 *.bad
 *.corrupted
 
-.git-oldpack/
-.git-corrupted/
-.git-bad/
+# Heavy binaries & archives (never track in repo)
+*.7z
+*.zip
+*.rar
+*.exe
+*.dll
+*.iso
+*.msi
+
+# Temporary scraping / audit dumps
+thseeds_*.html
+audit_failures.json

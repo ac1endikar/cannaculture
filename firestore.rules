@@ -1,0 +1,76 @@
+rules_version = '2';
+
+// CannaCulture 2.0 - Reglas de Seguridad Cloud Firestore (v246)
+// Despliegue en Firebase:
+//   firebase deploy --only firestore:rules
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // 1. Panel de Dispensario CSC (js/admin-dispensario.js)
+    //    Cada club autenticado sincroniza únicamente su propio documento (uid == clubId).
+    match /csc_dispensarios/{clubId} {
+      allow get: if isOwner(clubId);
+      allow list: if false;
+      allow create, update: if isOwner(clubId)
+        && request.resource.data.menu is list
+        && request.resource.data.clubConfig is map;
+      allow delete: if false;
+    }
+
+    // 2. Favoritos personales del socio (js/community.js)
+    //    Lectura (.get() en colección), guardado (.set()) y borrado (.delete()) solo por el dueño.
+    match /users/{userId}/favorites/{strainId} {
+      allow read: if isOwner(userId);
+      allow create, update: if isOwner(userId)
+        && request.resource.data.strainId == strainId
+        && request.resource.data.strainId is string
+        && (request.resource.data.addedAt is timestamp || request.resource.data.addedAt is string);
+      allow delete: if isOwner(userId);
+    }
+
+    // 3. Reseñas y vivencias comunitarias de cepas (js/community.js)
+    //    Lectura pública para el catálogo; creación autenticada con autoría verificada;
+    //    edición bloqueada; borrado restringido al autor original.
+    match /reviews/{reviewId} {
+      allow read: if true;
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasAll([
+          'strainId', 'userId', 'userName', 'userPhoto', 'rating', 'comment', 'createdAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'strainId', 'userId', 'userName', 'userPhoto', 'rating', 'comment', 'createdAt'
+        ])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.strainId is string
+        && request.resource.data.strainId.size() > 0
+        && request.resource.data.strainId.size() <= 120
+        && request.resource.data.userName is string
+        && request.resource.data.userName.size() > 0
+        && request.resource.data.userName.size() <= 120
+        && request.resource.data.userPhoto is string
+        && request.resource.data.userPhoto.size() <= 1024
+        && request.resource.data.rating is number
+        && request.resource.data.rating >= 1
+        && request.resource.data.rating <= 5
+        && request.resource.data.comment is string
+        && request.resource.data.comment.size() >= 3
+        && request.resource.data.comment.size() <= 2000
+        && (request.resource.data.createdAt is timestamp || request.resource.data.createdAt is string);
+      allow update: if false;
+      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    // Denegación por defecto para cualquier otra colección no declarada
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

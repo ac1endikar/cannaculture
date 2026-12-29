@@ -23,14 +23,15 @@ DIRECTIVAS CONVERSACIONALES:
 // Alias de retrocompatibilidad
 const MATEO_SYSTEM_PROMPT = MARIA_SYSTEM_PROMPT;
 
-const _decodeKey = (enc) => {
-  try {
-    return typeof atob !== 'undefined' ? atob(enc) : (typeof Buffer !== 'undefined' ? Buffer.from(enc, 'base64').toString('utf-8') : '');
-  } catch (e) {
-    return '';
-  }
-};
-const DEFAULT_GEMINI_KEY = _decodeKey('QVEuQWI4Uk42Skd4cGVjcW55TlgyM2daVHNvUUVVN0xPbGRHMmpfamVFY2lsdUJwTE9PN2c=');
+// SEGURIDAD: la API Key de Gemini NO vive en el cliente.
+// Las peticiones en la web se enrutan al proxy serverless (/api/maria), que adjunta GEMINI_API_KEY en servidor.
+const MARIA_PROXY_URL = (typeof window !== 'undefined' && window.CANNACULTURE_MARIA_PROXY_URL) || '/api/maria';
+const MARIA_CANDIDATE_MODELS = [
+  'gemini-3.5-flash-lite',
+  'gemini-3.8-flash',
+  'gemini-flash-latest'
+];
+const ALLOWED_IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 // =========================================================================
 // MOTOR DE RECOMENDACIÓN MULTIDIMENSIONAL SOMMELIER IA MARÍA 2.0
@@ -243,7 +244,7 @@ export class AISommelierAgent {
   constructor(appController) {
     this.app = appController;
     this.history = [];
-    this.apiKey = localStorage.getItem('gemini_api_key') || DEFAULT_GEMINI_KEY;
+    this.apiKey = (localStorage.getItem('gemini_api_key') || '').trim();
     this.attachedImage = null;
     this.currentSpeakingBtn = null;
     this.activeTier = 'autonomous'; // 'nano' | 'local' | 'autonomous'
@@ -325,8 +326,8 @@ export class AISommelierAgent {
           this.botSay('🔑 <strong>Clave API personalizada configurada.</strong>', 'cloud');
         } else {
           localStorage.removeItem('gemini_api_key');
-          this.apiKey = DEFAULT_GEMINI_KEY;
-          this.botSay('⚡ <strong>Infraestructura Oficial Gemini Cloud Activa:</strong> Operando 24/7 con clave por defecto.', 'cloud');
+          this.apiKey = '';
+          this.botSay('⚡ <strong>Infraestructura Oficial Gemini Cloud Activa:</strong> Operando 24/7 vía proxy seguro.', 'cloud');
         }
       }
     });
@@ -470,9 +471,8 @@ export class AISommelierAgent {
       } catch (e) { }
     }
 
-    // 2. Entorno Web Público (o local sin Ollama): Gemini Cloud 24/7
-    const cloudKey = this.apiKey || DEFAULT_GEMINI_KEY;
-    if (cloudKey) {
+    // 2. Entorno Web Público (o local sin Ollama): Gemini Cloud 24/7 vía proxy /api/maria
+    if (MARIA_PROXY_URL || this.apiKey) {
       this.activeTier = 'cloud';
       this.updateTierBadges('[Gemini Cloud ☁️]');
       return;
@@ -756,50 +756,81 @@ export class AISommelierAgent {
   }
 
   async callGeminiCloud(userQuery, imageObj = null) {
-    const key = this.apiKey || DEFAULT_GEMINI_KEY;
-    if (!key) return null;
-
-    const models = ['gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-flash-latest'];
+    const customKey = (this.apiKey || '').trim();
+    const models = MARIA_CANDIDATE_MODELS;
     const contents = this.history.map(item => ({
       role: item.role === 'model' || item.role === 'assistant' ? 'model' : 'user',
       parts: item.parts.map(p => ({ ...p }))
     }));
 
-    if (imageObj && imageObj.data && contents.length > 0) {
-      const lastUser = contents[contents.length - 1];
-      if (lastUser && lastUser.role === 'user') {
-        const cleanData = imageObj.data.includes(',') ? imageObj.data.split(',')[1] : imageObj.data;
-        lastUser.parts.push({
-          inline_data: {
-            mime_type: imageObj.mimeType || 'image/jpeg',
-            data: cleanData
-          }
+    if (imageObj && imageObj.data) {
+      const rawMime = (imageObj.mimeType || 'image/jpeg').toLowerCase();
+      const safeMime = ALLOWED_IMAGE_MIMES.has(rawMime) ? rawMime : 'image/jpeg';
+      if (contents.length === 0 || contents[contents.length - 1].role !== 'user') {
+        contents.push({
+          role: 'user',
+          parts: [{ text: userQuery || 'Analiza esta fotografía botánica.' }]
         });
       }
+      const lastUser = contents[contents.length - 1];
+      const cleanData = imageObj.data.includes(',') ? imageObj.data.split(',')[1] : imageObj.data;
+      lastUser.parts.push({
+        inline_data: {
+          mime_type: safeMime,
+          data: cleanData
+        }
+      });
     }
+
+    if (contents.length === 0) {
+      contents.push({
+        role: 'user',
+        parts: [{ text: userQuery || 'Hola María' }]
+      });
+    }
+
+    const payload = {
+      systemInstruction: {
+        parts: [{ text: MARIA_SYSTEM_PROMPT }]
+      },
+      contents: contents
+    };
 
     for (const m of models) {
       try {
         const ctrl = new AbortController();
         const tid = setTimeout(() => ctrl.abort(), 25000);
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${key}`;
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            system_instruction: {
-              parts: [{ text: MARIA_SYSTEM_PROMPT }]
-            },
-            contents: contents
-          }),
-          signal: ctrl.signal
-        });
-        clearTimeout(tid);
+        let res;
+        try {
+          if (customKey) {
+            const directUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`;
+            res = await fetch(directUrl, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': customKey
+              },
+              body: JSON.stringify(payload),
+              signal: ctrl.signal
+            });
+          } else {
+            res = await fetch(MARIA_PROXY_URL, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ model: m, payload }),
+              signal: ctrl.signal
+            });
+          }
+        } finally {
+          clearTimeout(tid);
+        }
 
         if (res.ok) {
           const data = await res.json();
           const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
           if (text) return text;
+        } else {
+          console.warn(`[AISommelier] Modelo cloud ${m} respondió HTTP ${res.status}`);
         }
       } catch (e) {
         console.warn(`[AISommelier] Modelo cloud ${m} no disponible:`, e.message);
@@ -810,7 +841,7 @@ export class AISommelierAgent {
 
   async processQuery(userQuery, imageObj = null) {
     const raw = (userQuery || '').trim();
-    if (raw.startsWith('AQ.Ab') || raw.startsWith('AIzaSy') || raw.startsWith('/key ') || raw.startsWith('key:')) {
+    if (raw.startsWith('AIzaSy') || raw.startsWith('/key ') || raw.startsWith('key:')) {
       const newKey = raw.replace(/^\/key\s*|^key:\s*/i, '').trim();
       localStorage.setItem('gemini_api_key', newKey);
       this.apiKey = newKey;
