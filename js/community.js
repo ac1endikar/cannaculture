@@ -408,7 +408,7 @@ export class CommunityManager {
           ⭐ 5 de 5 — ¡Excepcional / Imprescindible!
         </div>
 
-        <textarea id="review-comment-input" rows="3" placeholder="Comparte tu experiencia con esta variedad: perfil aromático, efectos psicoactivos, consejos de cultivo, cata o vaporización..." style="width: 100%; background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.15); border-radius: 10px; padding: 0.8rem; color: #fff; font-family: inherit; font-size: 0.88rem; resize: vertical; margin-bottom: 0.8rem; outline: none;"></textarea>
+        <textarea id="review-comment-input" rows="3" maxlength="2000" placeholder="Comparte tu experiencia con esta variedad: perfil aromático, efectos psicoactivos, consejos de cultivo, cata o vaporización..." style="width: 100%; background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.15); border-radius: 10px; padding: 0.8rem; color: #fff; font-family: inherit; font-size: 0.88rem; resize: vertical; margin-bottom: 0.8rem; outline: none;"></textarea>
 
         <div style="display: flex; justify-content: flex-end;">
           <button id="btn-submit-review" onclick="window.communityManager.submitReview('${strainId}')" class="btn btn-emerald-lg" style="padding: 0.6rem 1.4rem; font-size: 0.85rem; font-weight: 800; border-radius: 10px !important;">

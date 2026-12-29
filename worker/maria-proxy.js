@@ -19,8 +19,12 @@ const ALLOWED_ORIGINS = [
   'http://127.0.0.1:8080'
 ];
 
-// Solo familias Gemini (evita usar el proxy para otros modelos/endpoints)
-const MODEL_PATTERN = /^gemini-[a-z0-9.\-]+$/i;
+// Allowlist estricta de modelos Gemini permitidos (idéntica a la cascada cliente)
+const ALLOWED_MODELS = new Set([
+  'gemini-3.5-flash-lite',
+  'gemini-3.8-flash',
+  'gemini-flash-latest'
+]);
 const MAX_BODY_BYTES = 2 * 1024 * 1024; // 2 MB para soportar fotografías botánicas en base64
 const MAX_CONTENTS_ITEMS = 32;
 const ALLOWED_IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -65,14 +69,16 @@ function validatePayload(payload) {
 }
 
 function corsHeaders(origin) {
-  const allowed = ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
-  return {
-    'Access-Control-Allow-Origin': allowed,
+  const headers = {
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type',
     'Access-Control-Max-Age': '86400',
     'Vary': 'Origin'
   };
+  if (origin && ALLOWED_ORIGINS.includes(origin)) {
+    headers['Access-Control-Allow-Origin'] = origin;
+  }
+  return headers;
 }
 
 function json(body, status, origin) {
@@ -87,13 +93,20 @@ export default {
     const origin = request.headers.get('Origin') || '';
 
     if (request.method === 'OPTIONS') {
+      if (!origin || !ALLOWED_ORIGINS.includes(origin)) {
+        return json({ error: 'Origen no autorizado' }, 403, origin);
+      }
       return new Response(null, { status: 204, headers: corsHeaders(origin) });
     }
     if (request.method !== 'POST') {
       return json({ error: 'Método no permitido' }, 405, origin);
     }
-    if (origin && !ALLOWED_ORIGINS.includes(origin)) {
+    if (!origin || !ALLOWED_ORIGINS.includes(origin)) {
       return json({ error: 'Origen no autorizado' }, 403, origin);
+    }
+    const contentType = (request.headers.get('Content-Type') || '').toLowerCase();
+    if (!contentType.includes('application/json')) {
+      return json({ error: 'Content-Type debe ser application/json' }, 415, origin);
     }
     if (!env.GEMINI_API_KEY) {
       return json({ error: 'Proxy sin GEMINI_API_KEY configurada' }, 500, origin);
@@ -118,8 +131,8 @@ export default {
     }
 
     const { model, payload } = data || {};
-    if (typeof model !== 'string' || !MODEL_PATTERN.test(model) || !payload || typeof payload !== 'object') {
-      return json({ error: 'Solicitud inválida: se requiere model y payload' }, 400, origin);
+    if (typeof model !== 'string' || !ALLOWED_MODELS.has(model) || !payload || typeof payload !== 'object') {
+      return json({ error: 'Solicitud inválida: modelo no permitido o payload ausente' }, 400, origin);
     }
 
     const payloadError = validatePayload(payload);
