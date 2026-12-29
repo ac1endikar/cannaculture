@@ -1,3 +1,17 @@
+## Versión v247 - Ampliación de Catálogo Lote 1 (+20 Genéticas Clásicas y Modernas · 900 → 920)
+- **Fecha:** 2026-12-29
+- **Expansión del Catálogo (900 → 920 cepas en los 80 bancos existentes, 100% fotoperiódicas):**
+  - **TGA Subcool Seeds (2 → 6):** Agent Orange, Chernobyl, Space Queen, Querkle.
+  - **Sagarmatha Seeds (2 → 5):** Bubbleberry, Matanuska Tundra, Blueberry Bud *(sustituye a Western Winds por criterio estricto de fotografía macro madura ≥800 px nativos)*.
+  - **Chimera Seeds (2 → 5):** Mental Floss, Sweet Skunk *(sustituye a C-Plus)*, Grapefruit x Blueberry *(sustituye a Schnazzleberry #2)*.
+  - **Aficionado French Connection (2 → 5):** Fruit Flambé *(sustituye a Sorbetto; foto oficial 1024×1024 de Alchimia/AFC)*, Black Lime Reserve, Pineapple Sorbet.
+  - **Exotic Seed (4 → 7):** Mango Cream, Malasaña Cookies *(sustituye a Z&Z por ausencia de foto sin marco/marca de agua)*, Sir Jack.
+  - **Compound Genetics (11 → 13):** Horchata, First Class Funk.
+  - **Seed Junky Genetics (11 → 13):** Cap Junky, Sherb Cream Pie.
+- **Curaduría Fotográfica HD:** 20/20 macros reales en floración madura con resolución nativa mínima de 900 px en lado corto, estandarizadas a `800×800 WebP` (calidad 90, fondo oscuro coherente), 0 imágenes IA, 0 marcas de agua y **0 colisiones SHA256** verificadas frente a todo `img/` e `images/strains/`.
+- **Compilación y Cache-Busting:** Recompilados `js/bundle.js`, `js/bundle-v151.js` y `js/strains-data.js` (incorporando también `maxlength="2000"` en `js/community.js` de `v246.1`); cache-busting actualizado a `?v=247` / `cannaculture-v247-force-flush`.
+
+
 ## Versión v246 - Saneamiento Git, Reconstrucción HTML, Seguridad Proxy/Firestore e Higiene del Repo
 - **Fecha:** 2026-12-29
 - **P1 — Integridad Git:** Aislado el packfile truncado `pack-46983381...` fuera del repo (`d:\cannaculture-pack-backup\`); verificados `git fsck --full` y `git maintenance run --task=geometric-repack` limpios (código `0`).
